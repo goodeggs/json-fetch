@@ -3168,10 +3168,10 @@ flatted@^3.1.0:
   version "3.2.1"
   resolved "https://registry.yarnpkg.com/flatted/-/flatted-3.2.1.tgz#bbef080d95fca6709362c73044a1634f7c6e7d05"
 
-flow-bin@^0.238.2:
-  version "0.238.3"
-  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.238.3.tgz#8b181e35f0c9a4436deeedcecb3965da7bc8d721"
-  integrity sha512-jvpCMXk4Qc5IfMaZJTIcZMiBSN2A5CGYVyJs/DW019Njz1uzbshHWfuUyt5kbnkqUU4e6VsF3OZRJCZR3KM4+w==
+flow-bin@^0.351.0:
+  version "0.351.0"
+  resolved "https://registry.yarnpkg.com/flow-bin/-/flow-bin-0.351.0.tgz#f087a0c0dfeb8a86acefcf016c54d4b59c654ce6"
+  integrity sha512-asLDbnoGe//xrvjJmpQm9IvCyLSVivbfIjPrjxn0vRsOZKB4CAbfQ4BIeoEiEUn/6+1tFZQWin71S43bynV94A==
 
 foreground-child@^2.0.0:
   version "2.0.0"
