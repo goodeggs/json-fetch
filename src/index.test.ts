@@ -1,11 +1,12 @@
 import 'isomorphic-fetch';
-
+import http from 'http';
+import {AddressInfo} from 'net';
 import {describe, it, beforeEach, afterEach} from 'mocha';
 import {expect, useSinonSandbox} from 'goodeggs-test-helpers';
 import fake from 'fake-eggs';
 import nock from 'nock';
 
-import jsonFetch, {retriers} from '.';
+import jsonFetch, {JsonFetchOptions, retriers} from '.';
 
 declare global {
   // We are just extending this existing NodeJS namespace in order to test and create stubs with
@@ -560,6 +561,69 @@ describe('jsonFetch', () => {
       });
     });
   });
+  describe('timeout', () => {
+    let server: http.Server;
+    let url: string;
+    let respond: http.RequestListener;
+
+    beforeEach(async () => {
+      server = http.createServer((req, res) => respond(req, res));
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const {port} = server.address() as AddressInfo;
+      url = `http://127.0.0.1:${String(port)}/`;
+    });
+
+    afterEach(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+
+    const expectTimeout = async (options: JsonFetchOptions): Promise<void> => {
+      let error: any;
+      try {
+        await jsonFetch(url, options);
+      } catch (err) {
+        error = err;
+      }
+      expect(error).to.be.an.instanceof(Error);
+      expect(error).to.include({name: 'FetchError', code: 'ETIMEDOUT'});
+      expect(error.request.url).to.equal(url);
+    };
+
+    it('rejects when the response does not start in time', async () => {
+      respond = () => {};
+      await expectTimeout({timeout: 50});
+    });
+
+    it('rejects when the body does not finish in time', async () => {
+      respond = (_req, res) => {
+        res.writeHead(200, {'Content-Type': 'application/json'});
+        res.write('{');
+      };
+      await expectTimeout({timeout: 50});
+    });
+
+    it('gives each retry its own timeout', async () => {
+      let requests = 0;
+      respond = (_req, res) => {
+        requests += 1;
+        if (requests > 1) res.end();
+      };
+      const response = await jsonFetch(url, {
+        timeout: 100,
+        retry: {retries: 1, minTimeout: 150},
+        shouldRetry: retriers.isNetworkError,
+      });
+      expect(response.status).to.equal(200);
+      expect(requests).to.equal(2);
+    });
+
+    it('resolves when the response arrives in time', async () => {
+      respond = (_req, res) => res.end();
+      expect((await jsonFetch(url, {timeout: 1000})).status).to.equal(200);
+    });
+  });
+
   describe('malformed json', () => {
     it('throws error with malformed text', async () => {
       nock('http://www.test.com').get('/products/1234').reply(200, '{"name": "apple""}', {
