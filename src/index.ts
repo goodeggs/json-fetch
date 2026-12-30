@@ -66,13 +66,26 @@ export default async function jsonFetch(
     const jsonFetchResponse = await createJsonFetchResponse(response);
     assertExpectedStatus(expectedStatuses, jsonFetchResponse);
     return jsonFetchResponse;
-  } catch (error) {
+  } catch (originalError) {
+    const error = normalizeTimeoutError(originalError);
     error.request = getErrorRequestData({
       requestUrl,
       requestOptions: jsonFetchOptions,
     });
     throw error;
   }
+}
+
+// Native fetch ignores the `timeout` option, which is a node-fetch extension.
+function getTimeoutSignal(timeout?: number): AbortSignal | undefined {
+  // AbortSignal.timeout is missing in older browsers, where requests stay unbounded.
+  return timeout == null || timeout === 0 ? undefined : AbortSignal.timeout?.(timeout);
+}
+
+// The native error is a DOMException, whose `name` and `code` cannot be assigned.
+function normalizeTimeoutError(error: any): any {
+  if (error?.name !== 'TimeoutError') return error;
+  return Object.assign(new Error('network timeout'), {name: 'FetchError', code: 'ETIMEDOUT'});
 }
 
 async function retryFetch(
@@ -87,7 +100,10 @@ async function retryFetch(
     const response = await promiseRetry(async (throwRetryError, retryCount) => {
       jsonFetchOptions.onRequestStart?.({url: requestUrl, retryCount, ...requestOptions});
       try {
-        const res = await fetch(requestUrl, requestOptions);
+        const res = await fetch(requestUrl, {
+          ...requestOptions,
+          signal: getTimeoutSignal(jsonFetchOptions.timeout),
+        });
         if (shouldRetry(res)) throwRetryError(null);
         jsonFetchOptions.onRequestEnd?.({
           status: res.status,
@@ -96,7 +112,8 @@ async function retryFetch(
           ...requestOptions,
         });
         return res;
-      } catch (err) {
+      } catch (originalError) {
+        const err = normalizeTimeoutError(originalError);
         err.retryCount = retryCount - 1;
         jsonFetchOptions.onRequestEnd?.({
           error: err,
